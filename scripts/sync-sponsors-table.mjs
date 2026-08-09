@@ -19,37 +19,43 @@ if (!token) {
 }
 
 async function fetchSponsors(activeOnly) {
-  const query = `query {
-    viewer {
-      sponsorshipsAsMaintainer(first: 100, includePrivate: true, activeOnly: ${activeOnly}, orderBy: {field: CREATED_AT, direction: ASC}) {
-        totalCount
-        nodes {
-          privacyLevel
-          sponsorEntity {
-            __typename
-            ... on User { login name avatarUrl }
-            ... on Organization { login name avatarUrl }
+  const nodes = [];
+  let after = null;
+  let hasNext = true;
+
+  while (hasNext) {
+    const query = `query($after: String) {
+      viewer {
+        sponsorshipsAsMaintainer(first: 100, after: $after, includePrivate: true, activeOnly: ${activeOnly}, orderBy: {field: CREATED_AT, direction: ASC}) {
+          totalCount
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            privacyLevel
+            sponsorEntity {
+              __typename
+              ... on User { login name avatarUrl }
+              ... on Organization { login name avatarUrl }
+            }
           }
         }
       }
+    }`;
+    const res = await fetch("https://api.github.com/graphql", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables: { after } }),
+    });
+    const json = await res.json();
+    if (json.errors?.length) {
+      throw new Error(json.errors.map((e) => e.message).join("; "));
     }
-  }`;
-  const res = await fetch("https://api.github.com/graphql", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query }),
-  });
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(json.errors.map((e) => e.message).join("; "));
+    const conn = json.data.viewer.sponsorshipsAsMaintainer;
+    nodes.push(...conn.nodes);
+    hasNext = conn.pageInfo.hasNextPage;
+    after = conn.pageInfo.endCursor;
   }
-  const conn = json.data.viewer.sponsorshipsAsMaintainer;
-  if (conn.totalCount > conn.nodes.length) {
-    console.warn(
-      `warning: ${conn.totalCount} total but only fetched first ${conn.nodes.length} (no pagination, matches upstream action's behavior)`,
-    );
-  }
-  return conn.nodes;
+
+  return nodes;
 }
 
 function sponsorKey(node) {
