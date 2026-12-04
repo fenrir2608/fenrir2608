@@ -73,7 +73,7 @@ function cellFor(node) {
   const isPrivate = !node.sponsorEntity?.login;
   const login = isPrivate ? "" : esc(node.sponsorEntity.login);
   const title = isPrivate ? "Private Sponsor" : esc(node.sponsorEntity.name || node.sponsorEntity.login);
-  const avatar = isPrivate ? PRIVATE_AVATAR : node.sponsorEntity.avatarUrl;
+  const avatar = isPrivate ? PRIVATE_AVATAR : esc(node.sponsorEntity.avatarUrl);
   const href = isPrivate ? "https://github.com/sponsors/fenrir2608" : `https://github.com/${login}`;
   return `<td align="center" width="10.0%">
   <a href="${href}" title="${title}"><img src="${avatar}" style="width:100%;max-width:52px;aspect-ratio:1/1;border-radius:50%;display:block;margin:0 auto;" alt="${login || "Private sponsor"}"/></a>
