@@ -1,6 +1,6 @@
 # fenrir2608 GitHub profile — sponsors README
 
-This repo powers the README on [github.com/fenrir2608](https://github.com/fenrir2608) using [JamesIves/github-sponsors-readme-action](https://github.com/JamesIves/github-sponsors-readme-action).
+This repo powers the README on [github.com/fenrir2608](https://github.com/fenrir2608) using `scripts/sync-sponsors-table.mjs`. If Actions is unavailable, run it locally: `PAT=$(gh auth token --user fenrir2608) node scripts/sync-sponsors-table.mjs`.
 
 ## One-time setup (signed in as **fenrir2608**)
 

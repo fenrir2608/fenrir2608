@@ -16,21 +16,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Generate current sponsors
-        uses: JamesIves/github-sponsors-readme-action@v1
-        with:
-          token: ${{ secrets.PAT }}
-          file: README.md
-          marker: current-sponsors
-          active-only: true
-          include-private: true
-          fallback: '<sub>No sponsors yet — <a href="https://github.com/sponsors/fenrir2608">become the first!</a></sub>'
-          template: '<a href="{{ url }}"><img src="https://github.com/{{ login }}.png" width="50" alt="@{{ login }}" title="@{{ login }}" /></a> '
-
-      - name: Generate past sponsors
+      - name: Generate current and past sponsors
         env:
           PAT: ${{ secrets.PAT }}
-        run: node scripts/update-past-sponsors.mjs
+        run: node scripts/sync-sponsors-table.mjs
 
       - name: Commit and push
         run: |
