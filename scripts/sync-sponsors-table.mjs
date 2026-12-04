@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "fs";
 const token = process.env.PAT;
 const file = process.env.SPONSORS_FILE || "README.md";
 const COLS = 10;
+const MAINTAINER = "fenrir2608";
 const PRIVATE_AVATAR =
   "https://raw.githubusercontent.com/JamesIves/github-sponsors-readme-action/dev/.github/assets/placeholder.png";
 
@@ -26,6 +27,7 @@ async function fetchSponsors(activeOnly) {
   while (hasNext) {
     const query = `query($after: String) {
       viewer {
+        login
         sponsorshipsAsMaintainer(first: 100, after: $after, includePrivate: true, activeOnly: ${activeOnly}, orderBy: {field: CREATED_AT, direction: ASC}) {
           totalCount
           pageInfo { hasNextPage endCursor }
@@ -49,6 +51,10 @@ async function fetchSponsors(activeOnly) {
     const json = await res.json();
     if (json.errors?.length) {
       throw new Error(json.errors.map((e) => e.message).join("; "));
+    }
+    if (json.data?.viewer?.login !== MAINTAINER) {
+      // A token for another account would return its (likely empty) sponsors and wipe the tables.
+      throw new Error(`PAT belongs to ${json.data?.viewer?.login ?? "unknown"}, expected ${MAINTAINER}`);
     }
     const conn = json.data.viewer.sponsorshipsAsMaintainer;
     nodes.push(...conn.nodes);
@@ -111,6 +117,10 @@ const past = all.filter((n) => {
 });
 
 let readme = readFileSync(file, "utf8");
+// Sponsorship history never shrinks to zero; an empty result here means a bad token or API response.
+if (!all.length && readme.includes("<td")) {
+  throw new Error("API returned no sponsorships but README lists sponsors; refusing to wipe the tables");
+}
 readme = replaceMarker(readme, "current-sponsors", buildTable(active));
 readme = replaceMarker(readme, "past-sponsors", buildTable(past));
 writeFileSync(file, readme);
