@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "fs";
 const token = process.env.PAT;
 const file = process.env.SPONSORS_FILE || "README.md";
 const COLS = 10;
+const MAINTAINER = "fenrir2608";
 const PRIVATE_AVATAR =
   "https://raw.githubusercontent.com/JamesIves/github-sponsors-readme-action/dev/.github/assets/placeholder.png";
 
@@ -26,6 +27,7 @@ async function fetchSponsors(activeOnly) {
   while (hasNext) {
     const query = `query($after: String) {
       viewer {
+        login
         sponsorshipsAsMaintainer(first: 100, after: $after, includePrivate: true, activeOnly: ${activeOnly}, orderBy: {field: CREATED_AT, direction: ASC}) {
           totalCount
           pageInfo { hasNextPage endCursor }
@@ -50,6 +52,10 @@ async function fetchSponsors(activeOnly) {
     if (json.errors?.length) {
       throw new Error(json.errors.map((e) => e.message).join("; "));
     }
+    if (json.data?.viewer?.login !== MAINTAINER) {
+      // A token for another account would return its (likely empty) sponsors and wipe the tables.
+      throw new Error(`PAT belongs to ${json.data?.viewer?.login ?? "unknown"}, expected ${MAINTAINER}`);
+    }
     const conn = json.data.viewer.sponsorshipsAsMaintainer;
     nodes.push(...conn.nodes);
     hasNext = conn.pageInfo.hasNextPage;
@@ -73,7 +79,7 @@ function cellFor(node) {
   const isPrivate = !node.sponsorEntity?.login;
   const login = isPrivate ? "" : esc(node.sponsorEntity.login);
   const title = isPrivate ? "Private Sponsor" : esc(node.sponsorEntity.name || node.sponsorEntity.login);
-  const avatar = isPrivate ? PRIVATE_AVATAR : node.sponsorEntity.avatarUrl;
+  const avatar = isPrivate ? PRIVATE_AVATAR : esc(node.sponsorEntity.avatarUrl);
   const href = isPrivate ? "https://github.com/sponsors/fenrir2608" : `https://github.com/${login}`;
   return `<td align="center" width="10.0%">
   <a href="${href}" title="${title}"><img src="${avatar}" style="width:100%;max-width:52px;aspect-ratio:1/1;border-radius:50%;display:block;margin:0 auto;" alt="${login || "Private sponsor"}"/></a>
@@ -111,6 +117,10 @@ const past = all.filter((n) => {
 });
 
 let readme = readFileSync(file, "utf8");
+// Sponsorship history never shrinks to zero; an empty result here means a bad token or API response.
+if (!all.length && readme.includes("<td")) {
+  throw new Error("API returned no sponsorships but README lists sponsors; refusing to wipe the tables");
+}
 readme = replaceMarker(readme, "current-sponsors", buildTable(active));
 readme = replaceMarker(readme, "past-sponsors", buildTable(past));
 writeFileSync(file, readme);
